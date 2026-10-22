@@ -4,7 +4,7 @@ import {
   shrinkImageDataUrl,
   thumbnailTargetPx,
 } from "./previewThumbnails";
-import { isRehydratableRef } from "./rehydrateFiles";
+import { isRehydratableRef, rehydrateFilesFromUrls } from "./rehydrateFiles";
 import { SCENE_RASTER_IMAGE_ID } from "./renderPreview";
 
 const MAX_PREVIEW_FETCHES = 3;
@@ -156,6 +156,31 @@ const fetchPreviewImage = async (
   } catch {
     return null;
   }
+};
+
+// SVGs displayed as images cannot load external image references. Fetch only
+// the images included in this export, leaving its colors and geometry intact.
+// Return whether every image is embedded so presentation playback and PDF
+// export can surface a failed fetch instead of a blank image.
+export const rehydrateSvgImages = async (svg: Element): Promise<boolean> => {
+  const images = Array.from(svg.querySelectorAll("image"));
+  const files = Object.fromEntries(
+    images.map((image, index) => [
+      String(index),
+      {
+        dataURL: image.getAttribute("href") || image.getAttribute("xlink:href"),
+      },
+    ]),
+  );
+  const hydrated = await rehydrateFilesFromUrls(files);
+  for (const [index, file] of Object.entries(hydrated)) {
+    if (!file.dataURL?.startsWith("data:image/")) continue;
+    images[Number(index)].setAttribute("href", file.dataURL);
+    images[Number(index)].removeAttribute("xlink:href");
+  }
+  return images.every((image) =>
+    /^data:image\//i.test(image.getAttribute("href") ?? ""),
+  );
 };
 
 const parsePreviewSvg = (preview: string): Element | null => {
