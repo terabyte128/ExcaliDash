@@ -55,7 +55,7 @@ export function AddSlideDropdown({
   const menuId = useId();
 
   useEffect(() => {
-    if (disabled) return;
+    if (disabled || typeof window === "undefined") return;
     const handleShortcut = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
