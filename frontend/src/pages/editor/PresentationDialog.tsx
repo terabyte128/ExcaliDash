@@ -7,7 +7,6 @@ import {
   ArrowUp,
   ChevronLeft,
   ChevronRight,
-  Download,
   Expand,
   FileText,
   Play,
@@ -20,6 +19,8 @@ import {
   moveSlide,
   updateSlideMetadata,
 } from "./presentation";
+import { ExportPdfDropdown } from "./ExportPdfDropdown";
+import type { PdfExportLayout } from "./presentationPdf";
 import { SlidePreview } from "./SlidePreview";
 import type { PresentationScene } from "./presentationRendering";
 import { SlideTemplatePicker } from "./SlideTemplatePicker";
@@ -72,12 +73,15 @@ export function PresentationDialog({
   const [fullscreenMessage, setFullscreenMessage] = useState("");
   const [controlsVisible, setControlsVisible] = useState(true);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showPdfMenu, setShowPdfMenu] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<{
     completed: number;
     total: number;
   } | null>(null);
   const [pdfError, setPdfError] = useState("");
   const pdfExport = useRef<AbortController | null>(null);
+  const pdfTrigger = useRef<HTMLButtonElement>(null);
+  const pdfMenu = useRef<HTMLDivElement>(null);
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const exitButton = useRef<HTMLButtonElement>(null);
@@ -198,10 +202,11 @@ export function PresentationDialog({
         }
       }
       if (event.key === "Tab") {
+        if (showPdfMenu) setShowPdfMenu(false);
         revealControls();
         event.stopImmediatePropagation();
         const controls = root.current?.querySelectorAll<HTMLElement>(
-          "button:not(:disabled), textarea, [tabindex='0']",
+          "button:not(:disabled):not([tabindex='-1']), textarea, [tabindex='0']",
         );
         if (!controls?.length) return;
         const first = controls[0];
@@ -217,6 +222,49 @@ export function PresentationDialog({
       }
       // The mounted editor also listens globally; never let presentation keys edit it.
       event.stopImmediatePropagation();
+      if (!playback && showPdfMenu) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setShowPdfMenu(false);
+          pdfTrigger.current?.focus();
+          return;
+        }
+        if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+          event.preventDefault();
+          const items = Array.from(
+            pdfMenu.current?.querySelectorAll<HTMLButtonElement>(
+              "[role='menuitem']",
+            ) || [],
+          );
+          if (!items.length) return;
+          const currentIndex = items.indexOf(
+            document.activeElement as HTMLButtonElement,
+          );
+          const nextIndex =
+            event.key === "Home"
+              ? 0
+              : event.key === "End"
+                ? items.length - 1
+                : (currentIndex +
+                    (event.key === "ArrowDown" ? 1 : -1) +
+                    items.length) %
+                  items.length;
+          items[nextIndex]?.focus();
+          return;
+        }
+      }
+      if (
+        !playback &&
+        !showPdfMenu &&
+        event.key === "ArrowDown" &&
+        document.activeElement === pdfTrigger.current &&
+        !pdfTrigger.current?.disabled
+      ) {
+        event.preventDefault();
+        setShowTemplates(false);
+        setShowPdfMenu(true);
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         if (playback) leavePlayback();
@@ -247,7 +295,14 @@ export function PresentationDialog({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [leavePlayback, onClose, playback, stops.length, revealControls]);
+  }, [
+    leavePlayback,
+    onClose,
+    playback,
+    stops.length,
+    revealControls,
+    showPdfMenu,
+  ]);
 
   function requestFullscreen() {
     setFullscreenMessage("");
@@ -265,6 +320,7 @@ export function PresentationDialog({
   }
 
   function start() {
+    setShowPdfMenu(false);
     // Excalidraw may mutate elements/files in place as remote changes arrive.
     const snapshot = structuredClone(readScene(api));
     setPlayback(snapshot);
@@ -293,8 +349,9 @@ export function PresentationDialog({
     });
   }
 
-  async function exportPdf() {
+  async function exportPdf(layout: PdfExportLayout) {
     if (pdfExport.current) return;
+    setShowPdfMenu(false);
     const controller = new AbortController();
     pdfExport.current = controller;
     setPdfError("");
@@ -302,7 +359,9 @@ export function PresentationDialog({
       const snapshot = structuredClone(readScene(api));
       const total = getSlides(snapshot.elements).length;
       setPdfProgress({ completed: 0, total });
-      const { createPresentationPdf } = await import("./presentationPdf");
+      const { createPresentationPdf, getPdfDownloadFilename } = await import(
+        "./presentationPdf"
+      );
       const blob = await createPresentationPdf(
         snapshot,
         drawingName,
@@ -310,12 +369,13 @@ export function PresentationDialog({
         (completed) => {
           if (!controller.signal.aborted) setPdfProgress({ completed, total });
         },
+        { layout },
       );
       controller.signal.throwIfAborted();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${drawingName.trim() || "Presentation"}.pdf`;
+      link.download = getPdfDownloadFilename(drawingName, layout);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -366,22 +426,26 @@ export function PresentationDialog({
         </div>
         <div className="flex items-center gap-2">
           {!playback && (
-            <button
-              className="ui-button-secondary gap-2 px-3"
-              onClick={() => void exportPdf()}
+            <ExportPdfDropdown
+              open={showPdfMenu}
               disabled={!slide || !!pdfProgress}
-              aria-label="Export PDF"
-              title="Export PDF — one page per slide, with all reveals visible"
-            >
-              <Download size={16} />
-              <span className="hidden sm:inline">Export PDF</span>
-            </button>
+              triggerRef={pdfTrigger}
+              menuRef={pdfMenu}
+              onOpenChange={(nextOpen) => {
+                if (nextOpen) setShowTemplates(false);
+                setShowPdfMenu(nextOpen);
+              }}
+              onSelect={(layout) => void exportPdf(layout)}
+            />
           )}
           {!playback && canEdit && (
             <button
               className="ui-button-secondary gap-2 px-3"
               aria-expanded={showTemplates}
-              onClick={() => setShowTemplates(!showTemplates)}
+              onClick={() => {
+                setShowPdfMenu(false);
+                setShowTemplates(!showTemplates);
+              }}
             >
               <Plus size={16} />
               Add slide

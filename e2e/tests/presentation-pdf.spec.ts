@@ -96,8 +96,9 @@ test("PDF export preserves slide order, sizes, images and all reveal content", a
     await page
       .getByRole("button", { name: "Presentation", exact: true })
       .click();
-    const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export PDF", exact: true }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "Slides", exact: true }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe("Presentation PDF.pdf");
     const bytes = new Uint8Array(await readFile((await download.path())!));
@@ -215,16 +216,214 @@ test("PDF image failures show an error and allow retry", async ({
       exact: true,
     });
     await button.click();
+    await page.getByRole("menuitem", { name: "Slides", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText(
       "PDF export failed: Unable to load slide images",
     );
     await expect(button).toBeEnabled();
     await page.unroute(fileUrl);
-    const downloadPromise = page.waitForEvent("download");
     await button.click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "Slides", exact: true }).click();
     const download = await downloadPromise;
     expect(await download.failure()).toBeNull();
     await expect(page.getByRole("alert")).toHaveCount(0);
+  } finally {
+    await page.goto("/");
+    await deleteDrawing(request, drawing.id);
+  }
+});
+
+test("PDF note sheet exports 6 slides per Letter page with speaker notes", async ({
+  page,
+  request,
+}) => {
+  const longNotes = Array.from(
+    { length: 35 },
+    (_, index) =>
+      `Detailed speaker reminder ${index + 1} for the presenter handout.`,
+  ).join(" ");
+  const drawing = await createDrawing(request, {
+    name: "Note Sheet PDF",
+    elements: [
+      {
+        id: "slide-2",
+        type: "frame",
+        name: "Tall slide",
+        x: 800,
+        y: 0,
+        width: 240,
+        height: 400,
+        customData: { excalidashPresentation: { order: 1 } },
+      },
+      {
+        id: "slide-1",
+        type: "frame",
+        name: "First slide",
+        x: 0,
+        y: 0,
+        width: 640,
+        height: 360,
+        customData: {
+          excalidashPresentation: {
+            order: 0,
+            notes: "Opening talking points",
+          },
+        },
+      },
+      {
+        id: "slide-3",
+        type: "frame",
+        name: "Long notes",
+        x: 1200,
+        y: 0,
+        width: 640,
+        height: 360,
+        customData: {
+          excalidashPresentation: { order: 2, notes: longNotes },
+        },
+      },
+      ...Array.from({ length: 4 }, (_, offset) => {
+        const number = offset + 4;
+        return {
+          id: `slide-${number}`,
+          type: "frame",
+          name: number === 7 ? "Seventh slide" : `Slide ${number}`,
+          x: 1200 + (offset + 1) * 760,
+          y: 0,
+          width: 640,
+          height: 360,
+          customData: {
+            excalidashPresentation: {
+              order: number - 1,
+              notes:
+                number === 7
+                  ? "Final slide on page two"
+                  : `Notes for slide ${number}`,
+            },
+          },
+        };
+      }),
+      {
+        id: "green",
+        type: "rectangle",
+        x: 160,
+        y: 80,
+        width: 320,
+        height: 200,
+        frameId: "slide-1",
+        backgroundColor: "#00ff00",
+        fillStyle: "solid",
+        roughness: 0,
+        customData: { excalidashReveal: { frameId: "slide-1", step: 2 } },
+      },
+      {
+        id: "blue",
+        type: "rectangle",
+        x: 840,
+        y: 100,
+        width: 160,
+        height: 200,
+        frameId: "slide-2",
+        backgroundColor: "#0000ff",
+        fillStyle: "solid",
+        roughness: 0,
+      },
+    ],
+  });
+  try {
+    await page.goto(`/editor/${drawing.id}`);
+    await page
+      .getByRole("button", { name: "Presentation", exact: true })
+      .click();
+    const exportButton = page.getByRole("button", {
+      name: "Export PDF",
+      exact: true,
+    });
+    await exportButton.click();
+    await expect(
+      page.getByRole("menu", { name: "Export PDF format" }),
+    ).toBeVisible();
+    // Escape closes the format menu without closing the Presentation dialog.
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("menu", { name: "Export PDF format" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("dialog", { name: "Presentation", exact: true }),
+    ).toBeVisible();
+
+    await exportButton.click();
+    const downloadPromise = page.waitForEvent("download");
+    await page
+      .getByRole("menuitem", { name: "Note sheet (6 per page)", exact: true })
+      .click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("Note Sheet PDF - Notes.pdf");
+    const bytes = new Uint8Array(await readFile((await download.path())!));
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+
+    const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const pdf = await getDocument({ data: bytes }).promise;
+    try {
+      expect(pdf.numPages).toBe(2);
+      const page1 = await pdf.getPage(1);
+      const viewport1 = page1.getViewport({ scale: 1 });
+      expect(viewport1.width).toBe(612);
+      expect(viewport1.height).toBe(792);
+
+      const page1Text = (await page1.getTextContent()).items
+        .map((item) => ("str" in item ? item.str : ""))
+        .join(" ");
+      expect(page1Text).toContain("Note Sheet PDF");
+      expect(page1Text).toContain("Page 1 of 2");
+      expect(page1Text).toContain("1. First slide");
+      expect(page1Text).toContain("Opening talking points");
+      expect(page1Text).toContain("2. Tall slide");
+      expect(page1Text).toContain("3. Long notes");
+      expect(page1Text).toContain("6. Slide 6");
+      expect(page1Text).toContain("\u2026");
+      expect(page1Text).not.toContain("Final slide on page two");
+
+      const factory = pdf.canvasFactory as {
+        create(
+          width: number,
+          height: number,
+        ): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D };
+        destroy(target: unknown): void;
+      };
+      const target = factory.create(612, 792);
+      try {
+        await page1.render({
+          canvas: target.canvas,
+          canvasContext: target.context,
+          viewport: viewport1,
+        }).promise;
+        // Center of slot 0 (First slide) shows the revealed green rectangle.
+        expect(
+          Array.from(target.context.getImageData(166, 140, 1, 1).data),
+        ).toEqual([0, 255, 0, 255]);
+        // Center of slot 1 (Tall slide) shows the blue rectangle.
+        expect(
+          Array.from(target.context.getImageData(445, 140, 1, 1).data),
+        ).toEqual([0, 0, 255, 255]);
+      } finally {
+        factory.destroy(target);
+      }
+
+      const page2 = await pdf.getPage(2);
+      const viewport2 = page2.getViewport({ scale: 1 });
+      expect(viewport2.width).toBe(612);
+      expect(viewport2.height).toBe(792);
+      const page2Text = (await page2.getTextContent()).items
+        .map((item) => ("str" in item ? item.str : ""))
+        .join(" ");
+      expect(page2Text).toContain("Page 2 of 2");
+      expect(page2Text).toContain("7. Seventh slide");
+      expect(page2Text).toContain("Final slide on page two");
+    } finally {
+      await pdf.destroy();
+    }
   } finally {
     await page.goto("/");
     await deleteDrawing(request, drawing.id);
