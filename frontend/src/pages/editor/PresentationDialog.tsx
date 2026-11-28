@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Expand,
   FileText,
+  Loader2,
   Play,
   Plus,
   X,
@@ -411,7 +412,7 @@ export function PresentationDialog({
       <header
         data-testid="presentation-controls"
         onFocusCapture={playback ? revealControls : undefined}
-        className={`flex shrink-0 items-center justify-between gap-3 px-4 py-3 ${playback ? `absolute inset-x-0 top-0 z-10 bg-white/95 shadow-sm transition-opacity dark:bg-neutral-950/95 ${controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"}` : "border-b border-slate-200 dark:border-neutral-800"}`}
+        className={`flex shrink-0 items-center justify-between gap-3 px-4 py-3 ${playback ? `absolute inset-x-0 top-0 z-10 bg-white/95 shadow-sm transition-opacity dark:bg-neutral-950/95 ${controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"}` : "relative z-20 border-b border-slate-200 dark:border-neutral-800"}`}
       >
         <div className="min-w-0">
           <h2 className="truncate font-semibold">
@@ -492,23 +493,38 @@ export function PresentationDialog({
             <X size={20} />
           </button>
         </div>
+        {!playback && (pdfProgress || pdfError) && (
+          <div className="pointer-events-none absolute inset-x-4 top-full z-20 mt-2 flex justify-end">
+            {pdfProgress ? (
+              <p
+                role="status"
+                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-lg dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+              >
+                <Loader2 size={15} className="shrink-0 animate-spin" />
+                <span>
+                  Exporting PDF… {pdfProgress.completed} / {pdfProgress.total}{" "}
+                  slides
+                </span>
+              </p>
+            ) : (
+              <div
+                role="alert"
+                className="pointer-events-auto flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 shadow-lg dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+              >
+                <span>{pdfError}</span>
+                <button
+                  type="button"
+                  onClick={() => setPdfError("")}
+                  aria-label="Dismiss PDF error"
+                  className="rounded p-0.5 hover:bg-red-100 dark:hover:bg-red-900"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </header>
-      {!playback && pdfProgress && (
-        <p
-          role="status"
-          className="px-4 py-2 text-sm text-slate-500 dark:text-neutral-400"
-        >
-          Exporting PDF… {pdfProgress.completed} / {pdfProgress.total} slides
-        </p>
-      )}
-      {!playback && pdfError && (
-        <p
-          role="alert"
-          className="px-4 py-2 text-sm text-red-600 dark:text-red-400"
-        >
-          {pdfError}
-        </p>
-      )}
       {!playback && canEdit && showTemplates && (
         <SlideTemplatePicker
           onSelect={(template) => {
