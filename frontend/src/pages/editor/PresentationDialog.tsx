@@ -170,6 +170,9 @@ export function PresentationDialog({
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
     exitButton.current?.focus();
+    root.current
+      ?.querySelector<HTMLElement>("[aria-current='step']")
+      ?.scrollIntoView?.({ block: "nearest" });
     return () => {
       previousFocus?.focus();
     };

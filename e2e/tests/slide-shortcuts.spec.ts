@@ -115,7 +115,7 @@ test("slide shortcuts open layouts, repeat the last template, and respect text e
   }
 });
 
-test("Shift+Enter starts at the active frame or its contents, with a first-slide fallback", async ({
+test("Cmd/Ctrl+Enter, Shift+Enter, and Presentation button open at the active frame or its contents", async ({
   page,
   request,
 }) => {
@@ -184,6 +184,18 @@ test("Shift+Enter starts at the active frame or its contents, with a first-slide
       name: "Presentation",
       exact: true,
     });
+    const selectIds = async (ids: readonly string[]) => {
+      await page.evaluate((selected) => {
+        (window as any).__EXCALIDASH_EXCALIDRAW_API__.updateScene({
+          appState: {
+            selectedElementIds: Object.fromEntries(
+              selected.map((id) => [id, true]),
+            ),
+          },
+        });
+      }, ids);
+    };
+
     for (const [ids, title] of [
       [["second"], "Second"],
       [["inside-second"], "Second"],
@@ -191,31 +203,35 @@ test("Shift+Enter starts at the active frame or its contents, with a first-slide
       [["outside"], "First"],
       [["first", "second"], "First"],
     ] as const) {
-      await page.evaluate((ids) => {
-        (window as any).__EXCALIDASH_EXCALIDRAW_API__.updateScene({
-          appState: {
-            selectedElementIds: Object.fromEntries(ids.map((id) => [id, true])),
-          },
-        });
-      }, ids);
-      await page.locator(".excalidraw").focus();
-      await page.keyboard.press("Shift+Enter");
-      await expect(
-        playback.getByRole("img", { name: title, exact: true }),
-      ).toBeVisible();
-      await expect(playback.getByTestId("reveal-progress")).toHaveText(
-        "Reveal 0 / 1",
-      );
-      await expect
-        .poll(() => page.evaluate(() => !!document.fullscreenElement))
-        .toBe(true);
-      await page.keyboard.press("Escape");
-      await setup.getByRole("button", { name: "Close presentation" }).click();
+      for (const shortcut of ["ControlOrMeta+Enter", "Shift+Enter"] as const) {
+        await selectIds(ids);
+        await page.locator(".excalidraw").focus();
+        await page.keyboard.press(shortcut);
+        await expect(
+          playback.getByRole("img", { name: title, exact: true }),
+        ).toBeVisible();
+        await expect(playback.getByTestId("reveal-progress")).toHaveText(
+          "Reveal 0 / 1",
+        );
+        await expect
+          .poll(() => page.evaluate(() => !!document.fullscreenElement))
+          .toBe(true);
+        await page.keyboard.press("Escape");
+        await setup.getByRole("button", { name: "Close presentation" }).click();
+      }
     }
+
+    // Clicking the Presentation icon opens setup on the currently selected slide.
+    await selectIds(["inside-second"]);
     await page
       .getByRole("button", { name: "Presentation", exact: true })
       .click();
-    await setup.getByRole("button", { name: "2. Second", exact: true }).click();
+    await expect(
+      setup.getByRole("button", { name: "2. Second", exact: true }),
+    ).toHaveAttribute("aria-current", "step");
+    await expect(
+      setup.getByRole("img", { name: "Second", exact: true }),
+    ).toBeVisible();
     await page.keyboard.press("Shift+Enter");
     await expect(
       playback.getByRole("img", { name: "Second", exact: true }),

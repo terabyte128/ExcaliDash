@@ -441,12 +441,7 @@ const ExcalidrawEditor: React.FC = () => {
       // Mount within the keyboard gesture so the browser permits fullscreen.
       flushSync(() => {
         setPresentationStartSlideId(
-          event.shiftKey
-            ? getActiveSlideId(
-                editor.getSceneElements(),
-                state.selectedElementIds,
-              )
-            : null,
+          getActiveSlideId(editor.getSceneElements(), state.selectedElementIds),
         );
         setStartPresentationImmediately(true);
         setPresentationAPI(editor);
@@ -516,10 +511,16 @@ const ExcalidrawEditor: React.FC = () => {
         onCloseShare={() => setIsShareOpen(false)}
         onHistoryOpen={() => setIsHistoryOpen(true)}
         onPresentationOpen={() => {
-          if (isReady) {
+          const editor = excalidrawAPI.current;
+          if (isReady && editor) {
             setStartPresentationImmediately(false);
-            setPresentationStartSlideId(null);
-            setPresentationAPI(excalidrawAPI.current);
+            setPresentationStartSlideId(
+              getActiveSlideId(
+                editor.getSceneElements(),
+                editor.getAppState().selectedElementIds,
+              ),
+            );
+            setPresentationAPI(editor);
           }
         }}
         onAddSlide={(template) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import {
+  getActiveSlideId,
   getSlides,
   moveSlide,
   updateSlideMetadata,
@@ -148,5 +149,23 @@ describe("presentation metadata", () => {
       notes: "Updated",
     });
     expect(result[1]).toBe(deleted);
+  });
+
+  it("resolves the active slide from a selected frame or its members, with null fallback", () => {
+    const first = frame("first");
+    const second = frame("second");
+    const child = frame("child", { type: "rectangle", frameId: "second" });
+    const unframed = frame("unframed", { type: "rectangle" });
+    const elements = [first, second, child, unframed];
+
+    expect(getActiveSlideId(elements, { second: true })).toBe("second");
+    expect(getActiveSlideId(elements, { child: true })).toBe("second");
+    expect(getActiveSlideId(elements, { second: true, child: true })).toBe(
+      "second",
+    );
+    expect(getActiveSlideId(elements, {})).toBeNull();
+    expect(getActiveSlideId(elements, { unframed: true })).toBeNull();
+    expect(getActiveSlideId(elements, { first: true, second: true })).toBeNull();
+    expect(getActiveSlideId(elements, { child: true, unframed: true })).toBeNull();
   });
 });
