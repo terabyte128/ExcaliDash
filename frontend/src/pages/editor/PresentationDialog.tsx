@@ -78,6 +78,7 @@ export function PresentationDialog({
   const [pdfProgress, setPdfProgress] = useState<{
     completed: number;
     total: number;
+    unit: "slides" | "pages";
   } | null>(null);
   const [pdfError, setPdfError] = useState("");
   const pdfExport = useRef<AbortController | null>(null);
@@ -358,8 +359,12 @@ export function PresentationDialog({
     setPdfError("");
     try {
       const snapshot = structuredClone(readScene(api));
-      const total = getSlides(snapshot.elements).length;
-      setPdfProgress({ completed: 0, total });
+      const total =
+        layout === "slides-builds"
+          ? getPresentationStops(snapshot.elements).length
+          : getSlides(snapshot.elements).length;
+      const unit = layout === "slides-builds" ? "pages" : "slides";
+      setPdfProgress({ completed: 0, total, unit });
       const { createPresentationPdf, getPdfDownloadFilename } = await import(
         "./presentationPdf"
       );
@@ -368,7 +373,8 @@ export function PresentationDialog({
         drawingName,
         controller.signal,
         (completed) => {
-          if (!controller.signal.aborted) setPdfProgress({ completed, total });
+          if (!controller.signal.aborted)
+            setPdfProgress({ completed, total, unit });
         },
         { layout },
       );
@@ -503,7 +509,7 @@ export function PresentationDialog({
                 <Loader2 size={15} className="shrink-0 animate-spin" />
                 <span>
                   Exporting PDF… {pdfProgress.completed} / {pdfProgress.total}{" "}
-                  slides
+                  {pdfProgress.unit}
                 </span>
               </p>
             ) : (

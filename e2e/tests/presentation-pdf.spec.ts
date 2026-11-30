@@ -429,3 +429,175 @@ test("PDF note sheet exports 6 slides per Letter page with speaker notes", async
     await deleteDrawing(request, drawing.id);
   }
 });
+
+test("PDF slides with builds exports each reveal step as a separate page", async ({
+  page,
+  request,
+}) => {
+  const drawing = await createDrawing(request, {
+    name: "Builds PDF",
+    elements: [
+      {
+        id: "intro",
+        type: "frame",
+        name: "Intro",
+        x: 0,
+        y: 0,
+        width: 320,
+        height: 240,
+        customData: { excalidashPresentation: { order: 0 } },
+      },
+      {
+        id: "build-slide",
+        type: "frame",
+        name: "Build slide",
+        x: 400,
+        y: 0,
+        width: 640,
+        height: 360,
+        customData: { excalidashPresentation: { order: 1 } },
+      },
+      {
+        id: "intro-blue",
+        type: "rectangle",
+        x: 40,
+        y: 40,
+        width: 100,
+        height: 100,
+        frameId: "intro",
+        backgroundColor: "#0000ff",
+        fillStyle: "solid",
+        roughness: 0,
+      },
+      {
+        id: "base-red",
+        type: "rectangle",
+        x: 440,
+        y: 40,
+        width: 100,
+        height: 100,
+        frameId: "build-slide",
+        backgroundColor: "#ff0000",
+        fillStyle: "solid",
+        roughness: 0,
+      },
+      {
+        id: "reveal-green",
+        type: "rectangle",
+        x: 600,
+        y: 40,
+        width: 100,
+        height: 100,
+        frameId: "build-slide",
+        backgroundColor: "#00ff00",
+        fillStyle: "solid",
+        roughness: 0,
+        customData: { excalidashReveal: { frameId: "build-slide", step: 1 } },
+      },
+      {
+        id: "reveal-blue",
+        type: "rectangle",
+        x: 760,
+        y: 40,
+        width: 100,
+        height: 100,
+        frameId: "build-slide",
+        backgroundColor: "#0000ff",
+        fillStyle: "solid",
+        roughness: 0,
+        customData: { excalidashReveal: { frameId: "build-slide", step: 2 } },
+      },
+    ],
+  });
+  try {
+    await page.goto(`/editor/${drawing.id}`);
+    await page
+      .getByRole("button", { name: "Presentation", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Export PDF", exact: true }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page
+      .getByRole("menuitem", { name: "Slides (with builds)", exact: true })
+      .click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("Builds PDF - Builds.pdf");
+    const bytes = new Uint8Array(await readFile((await download.path())!));
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+
+    const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const pdf = await getDocument({ data: bytes }).promise;
+    try {
+      // Intro (1 page) + Build slide (step 0, step 1, step 2 -> 3 pages) = 4 pages.
+      expect(pdf.numPages).toBe(4);
+      const white = [255, 255, 255, 255];
+      const red = [255, 0, 0, 255];
+      const green = [0, 255, 0, 255];
+      const blue = [0, 0, 255, 255];
+      for (const [pageNumber, width, height, pixels] of [
+        [1, 320, 240, [[90, 90, blue]]],
+        [
+          2,
+          640,
+          360,
+          [
+            [90, 90, red],
+            [250, 90, white],
+            [410, 90, white],
+          ],
+        ],
+        [
+          3,
+          640,
+          360,
+          [
+            [90, 90, red],
+            [250, 90, green],
+            [410, 90, white],
+          ],
+        ],
+        [
+          4,
+          640,
+          360,
+          [
+            [90, 90, red],
+            [250, 90, green],
+            [410, 90, blue],
+          ],
+        ],
+      ] as const) {
+        const pdfPage = await pdf.getPage(pageNumber);
+        const viewport = pdfPage.getViewport({ scale: 1 });
+        expect(viewport.width).toBe(width);
+        expect(viewport.height).toBe(height);
+        const factory = pdf.canvasFactory as {
+          create(
+            width: number,
+            height: number,
+          ): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D };
+          destroy(target: unknown): void;
+        };
+        const target = factory.create(width, height);
+        try {
+          await pdfPage.render({
+            canvas: target.canvas,
+            canvasContext: target.context,
+            viewport,
+          }).promise;
+          for (const [x, y, color] of pixels) {
+            expect(
+              Array.from(target.context.getImageData(x, y, 1, 1).data),
+            ).toEqual(color);
+          }
+        } finally {
+          factory.destroy(target);
+        }
+      }
+    } finally {
+      await pdf.destroy();
+    }
+  } finally {
+    await page.goto("/");
+    await deleteDrawing(request, drawing.id);
+  }
+});

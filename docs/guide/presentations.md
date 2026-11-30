@@ -24,19 +24,22 @@ Choose **Presentation → Export PDF** and select a format to download the
 complete presentation:
 
 - **Slides** exports each slide as one full-size PDF page in presentation
-  order, preserving its aspect ratio, background, text, and images. Speaker
-  notes are omitted.
+  order, preserving its aspect ratio, background, text, and images with all
+  click-to-reveal content visible. Speaker notes are omitted.
+- **Slides (with builds)** exports one full-size PDF page per reveal step in
+  playback order, starting with step 0 on each slide and adding each click-to-reveal
+  step on a subsequent page. Slides without reveal steps produce a single page.
+  Speaker notes are omitted.
 - **Note sheet (6 per page)** arranges six small slide thumbnails in a 2×3 grid
   on each US Letter portrait page, with each slide's number, title, and speaker
-  notes underneath. Long notes shrink down to fit the space below the slide and
-  truncate with an ellipsis if they still overflow.
+  notes underneath and all click-to-reveal content visible. Long notes shrink
+  down to fit the space below the slide and truncate with an ellipsis if they
+  still overflow.
 
-In both formats, all click-to-reveal content is visible without extra pages for
-animation steps. Slides use high-resolution images (2× the frame size, capped
-at 4096 pixels per side for full slides and 1600 pixels per side for note-sheet
-thumbnails) to preserve Excalidraw's fonts and appearance. Export takes a
-snapshot of the drawing when you click, so later edits do not change a PDF in
-progress.
+Slides use high-resolution images (2× the frame size, capped at 4096 pixels per
+side for full slides and 1600 pixels per side for note-sheet thumbnails) to
+preserve Excalidraw's fonts and appearance. Export takes a snapshot of the
+drawing when you click, so later edits do not change a PDF in progress.
 
 ## Built-in slide templates
 

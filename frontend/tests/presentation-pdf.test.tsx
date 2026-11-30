@@ -58,14 +58,20 @@ function makeScene(elements: ExcalidrawElement[]): PresentationScene {
 const mockRenderSlide: SlidePngRenderer = async () => RED_PNG_BYTES;
 
 describe("presentation PDF helpers", () => {
-  it("builds download filenames for slides and note sheets", () => {
+  it("builds download filenames for slides, builds, and note sheets", () => {
     expect(getPdfDownloadFilename("Quarterly Review", "slides")).toBe(
       "Quarterly Review.pdf",
+    );
+    expect(getPdfDownloadFilename("Quarterly Review", "slides-builds")).toBe(
+      "Quarterly Review - Builds.pdf",
     );
     expect(getPdfDownloadFilename("Quarterly Review", "notes-6up")).toBe(
       "Quarterly Review - Notes.pdf",
     );
     expect(getPdfDownloadFilename("   ", "slides")).toBe("Presentation.pdf");
+    expect(getPdfDownloadFilename("   ", "slides-builds")).toBe(
+      "Presentation - Builds.pdf",
+    );
     expect(getPdfDownloadFilename("   ", "notes-6up")).toBe(
       "Presentation - Notes.pdf",
     );
@@ -251,6 +257,110 @@ describe("createPresentationPdf", () => {
     expect(pdf.getPageCount()).toBe(2);
     expect(pdf.getPage(0).getSize()).toEqual({ width: 240, height: 400 });
     expect(pdf.getPage(1).getSize()).toEqual({ width: 640, height: 360 });
+  });
+
+  it("exports one page per reveal build step in slides-builds mode", async () => {
+    const scene = makeScene([
+      makeFrame("second", {
+        width: 640,
+        height: 360,
+        customData: { excalidashPresentation: { order: 1 } },
+      }),
+      makeFrame("first", {
+        width: 240,
+        height: 400,
+        customData: { excalidashPresentation: { order: 0 } },
+      }),
+      {
+        id: "always-visible",
+        type: "rectangle",
+        frameId: "second",
+        x: 10,
+        y: 10,
+        width: 50,
+        height: 50,
+        opacity: 100,
+        isDeleted: false,
+        version: 1,
+      } as unknown as ExcalidrawElement,
+      {
+        id: "step-1",
+        type: "rectangle",
+        frameId: "second",
+        x: 70,
+        y: 10,
+        width: 50,
+        height: 50,
+        opacity: 100,
+        isDeleted: false,
+        version: 1,
+        customData: { excalidashReveal: { frameId: "second", step: 1 } },
+      } as unknown as ExcalidrawElement,
+      {
+        id: "step-3",
+        type: "rectangle",
+        frameId: "second",
+        x: 130,
+        y: 10,
+        width: 50,
+        height: 50,
+        opacity: 100,
+        isDeleted: false,
+        version: 1,
+        customData: { excalidashReveal: { frameId: "second", step: 3 } },
+      } as unknown as ExcalidrawElement,
+    ]);
+
+    const renderedPages: Array<{
+      frameId: string;
+      opacities: Record<string, number>;
+    }> = [];
+    const renderSlide: SlidePngRenderer = async (pageScene, slide) => {
+      const opacities = Object.fromEntries(
+        pageScene.elements
+          .filter((el) => el.frameId === "second")
+          .map((el) => [el.id, el.opacity]),
+      );
+      renderedPages.push({ frameId: slide.frame.id, opacities });
+      return RED_PNG_BYTES;
+    };
+
+    const progress: number[] = [];
+    const blob = await createPresentationPdf(
+      scene,
+      "Builds Deck",
+      new AbortController().signal,
+      (completed) => progress.push(completed),
+      { layout: "slides-builds", renderSlide },
+    );
+
+    // Slide 1 ("first") has no reveals -> 1 page; Slide 2 ("second") has steps 1 and 3 -> 3 pages.
+    expect(progress).toEqual([1, 2, 3, 4]);
+    expect(renderedPages).toEqual([
+      {
+        frameId: "first",
+        opacities: { "always-visible": 100, "step-1": 100, "step-3": 100 },
+      },
+      {
+        frameId: "second",
+        opacities: { "always-visible": 100, "step-1": 0, "step-3": 0 },
+      },
+      {
+        frameId: "second",
+        opacities: { "always-visible": 100, "step-1": 100, "step-3": 0 },
+      },
+      {
+        frameId: "second",
+        opacities: { "always-visible": 100, "step-1": 100, "step-3": 100 },
+      },
+    ]);
+
+    const pdf = await PDFDocument.load(await blob.arrayBuffer());
+    expect(pdf.getPageCount()).toBe(4);
+    expect(pdf.getPage(0).getSize()).toEqual({ width: 240, height: 400 });
+    expect(pdf.getPage(1).getSize()).toEqual({ width: 640, height: 360 });
+    expect(pdf.getPage(2).getSize()).toEqual({ width: 640, height: 360 });
+    expect(pdf.getPage(3).getSize()).toEqual({ width: 640, height: 360 });
   });
 
   it("exports 6-up note sheets paginated across US Letter portrait pages", async () => {

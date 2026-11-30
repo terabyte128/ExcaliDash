@@ -13,6 +13,11 @@ const PDF_EXPORT_OPTIONS: ReadonlyArray<{
     description: "One slide per page at full size, with all reveals visible",
   },
   {
+    id: "slides-builds",
+    label: "Slides (with builds)",
+    description: "One page per reveal step, matching click-through playback",
+  },
+  {
     id: "notes-6up",
     label: "Note sheet (6 per page)",
     description: "Six small slides per Letter page with speaker notes below",
@@ -33,6 +38,25 @@ function PdfLayoutIcon({ layout }: { layout: PdfExportLayout }) {
         <rect x="2" y="2" width="36" height="24" rx="3" />
         <path d="M8 9h16" strokeWidth="2.2" />
         <path d="M8 15h24M8 19h18" opacity=".5" />
+      </svg>
+    );
+  }
+
+  if (layout === "slides-builds") {
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 40 28"
+        className="h-7 w-10 shrink-0 text-indigo-500 dark:text-indigo-400"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      >
+        <path d="M7 5V4a2 2 0 0 1 2-2h27a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2h-1" opacity=".45" />
+        <rect x="2" y="6" width="31" height="20" rx="2.5" />
+        <path d="M7 12h13" strokeWidth="2" />
+        <path d="M7 17h18" opacity=".6" />
+        <path d="M7 21h12" strokeDasharray="2.5 2" opacity=".7" />
       </svg>
     );
   }
@@ -106,7 +130,7 @@ export function ExportPdfDropdown({
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-controls={menuOpen ? menuId : undefined}
-        title="Export PDF as slides or a 6-up note sheet"
+        title="Export PDF as slides, build steps, or a 6-up note sheet"
       >
         <Download size={16} />
         <span className="hidden sm:inline">Export PDF</span>

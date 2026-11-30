@@ -15,6 +15,7 @@ export type PresentationScene = {
 export async function renderSlideSvg(
   scene: PresentationScene,
   frame: ExcalidrawFrameElement,
+  imageCache?: Map<string, string>,
 ) {
   const svg = await exportToSvg({
     elements: scene.elements.filter((element) => !element.isDeleted),
@@ -27,7 +28,7 @@ export async function renderSlideSvg(
       exportWithDarkMode: scene.appState.theme === "dark",
     },
   });
-  if (!(await rehydrateSvgImages(svg))) {
+  if (!(await rehydrateSvgImages(svg, imageCache))) {
     throw new Error("Unable to load slide images");
   }
   return svg;

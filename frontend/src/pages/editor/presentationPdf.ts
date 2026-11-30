@@ -4,8 +4,9 @@ import {
   renderSlideSvg,
   type PresentationScene,
 } from "./presentationRendering";
+import { getPresentationStops, getRevealedElements } from "./slideReveals";
 
-export type PdfExportLayout = "slides" | "notes-6up";
+export type PdfExportLayout = "slides" | "slides-builds" | "notes-6up";
 
 export type PdfRect = {
   x: number;
@@ -84,7 +85,9 @@ export function getPdfDownloadFilename(
   layout: PdfExportLayout,
 ): string {
   const base = drawingName.trim() || "Presentation";
-  return layout === "notes-6up" ? `${base} - Notes.pdf` : `${base}.pdf`;
+  if (layout === "notes-6up") return `${base} - Notes.pdf`;
+  if (layout === "slides-builds") return `${base} - Builds.pdf`;
+  return `${base}.pdf`;
 }
 
 export function getNoteSheetCellRect(slotIndex: number): NoteSheetCellRect {
@@ -603,64 +606,81 @@ async function drawNotesBlock(
   }
 }
 
-async function renderSlidePngInBrowser(
-  scene: PresentationScene,
-  slide: Slide,
-  maxPixels: number,
-  signal: AbortSignal,
-): Promise<Uint8Array> {
-  signal.throwIfAborted();
-  const svg = await renderSlideSvg(scene, slide.frame);
-  signal.throwIfAborted();
-  const url = URL.createObjectURL(
-    new Blob([svg.outerHTML], { type: "image/svg+xml" }),
-  );
-  const canvas = document.createElement("canvas");
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
+function createBrowserSlidePngRenderer(): SlidePngRenderer {
+  const imageCache = new Map<string, string>();
+  return async (scene, slide, maxPixels, signal) => {
     signal.throwIfAborted();
-    const { width, height } = slide.frame;
-    // Rasterize the same self-contained SVG used by playback, preserving
-    // Excalidraw's fonts, clipping and images at up to 2x (capped per side).
-    const scale = Math.min(2, maxPixels / Math.max(width, height));
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Unable to render PDF pages.");
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const png = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (blob) =>
-          blob
-            ? resolve(blob)
-            : reject(new Error("Unable to render PDF pages.")),
-        "image/png",
-      ),
+    const svg = await renderSlideSvg(scene, slide.frame, imageCache);
+    signal.throwIfAborted();
+    const url = URL.createObjectURL(
+      new Blob([svg.outerHTML], { type: "image/svg+xml" }),
     );
-    signal.throwIfAborted();
-    return new Uint8Array(await png.arrayBuffer());
-  } finally {
-    URL.revokeObjectURL(url);
-    canvas.width = canvas.height = 0;
-  }
+    const canvas = document.createElement("canvas");
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      signal.throwIfAborted();
+      const { width, height } = slide.frame;
+      // Rasterize the same self-contained SVG used by playback, preserving
+      // Excalidraw's fonts, clipping and images at up to 2x (capped per side).
+      const scale = Math.min(2, maxPixels / Math.max(width, height));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Unable to render PDF pages.");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const png = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (blob) =>
+            blob
+              ? resolve(blob)
+              : reject(new Error("Unable to render PDF pages.")),
+          "image/png",
+        ),
+      );
+      signal.throwIfAborted();
+      return new Uint8Array(await png.arrayBuffer());
+    } finally {
+      URL.revokeObjectURL(url);
+      canvas.width = canvas.height = 0;
+    }
+  };
 }
 
 async function buildSlidesPdf(
   pdf: PDFDocument,
   scene: PresentationScene,
   slides: Slide[],
+  includeBuilds: boolean,
   signal: AbortSignal,
   onProgress: (completed: number) => void,
   renderSlide: SlidePngRenderer,
 ): Promise<void> {
-  // Export the complete snapshot, without applying playback's reveal filters.
   // Render one page at a time to bound canvas memory for larger presentations.
-  for (const [index, slide] of slides.entries()) {
+  const stops = includeBuilds
+    ? getPresentationStops(scene.elements)
+    : slides.map((_, slideIndex) => ({
+        slideIndex,
+        step: null as number | null,
+      }));
+
+  for (const [index, stop] of stops.entries()) {
     signal.throwIfAborted();
+    const slide = slides[stop.slideIndex];
+    const pageScene =
+      stop.step === null
+        ? scene
+        : {
+            ...scene,
+            elements: getRevealedElements(
+              scene.elements,
+              slide.frame.id,
+              stop.step,
+            ),
+          };
     const pngBytes = await renderSlide(
-      scene,
+      pageScene,
       slide,
       SLIDE_PAGE_MAX_PIXELS,
       signal,
@@ -784,7 +804,7 @@ export async function createPresentationPdf(
   const slides = getSlides(scene.elements);
   if (!slides.length) throw new Error("Create a frame before exporting a PDF.");
   const layout = options.layout ?? "slides";
-  const renderSlide = options.renderSlide ?? renderSlidePngInBrowser;
+  const renderSlide = options.renderSlide ?? createBrowserSlidePngRenderer();
 
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
@@ -801,7 +821,15 @@ export async function createPresentationPdf(
       renderSlide,
     );
   } else {
-    await buildSlidesPdf(pdf, scene, slides, signal, onProgress, renderSlide);
+    await buildSlidesPdf(
+      pdf,
+      scene,
+      slides,
+      layout === "slides-builds",
+      signal,
+      onProgress,
+      renderSlide,
+    );
   }
 
   signal.throwIfAborted();

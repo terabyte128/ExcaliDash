@@ -162,21 +162,35 @@ const fetchPreviewImage = async (
 // the images included in this export, leaving its colors and geometry intact.
 // Return whether every image is embedded so presentation playback and PDF
 // export can surface a failed fetch instead of a blank image.
-export const rehydrateSvgImages = async (svg: Element): Promise<boolean> => {
+export const rehydrateSvgImages = async (
+  svg: Element,
+  imageCache?: Map<string, string>,
+): Promise<boolean> => {
   const images = Array.from(svg.querySelectorAll("image"));
-  const files = Object.fromEntries(
-    images.map((image, index) => [
-      String(index),
-      {
-        dataURL: image.getAttribute("href") || image.getAttribute("xlink:href"),
-      },
-    ]),
-  );
-  const hydrated = await rehydrateFilesFromUrls(files);
-  for (const [index, file] of Object.entries(hydrated)) {
-    if (!file.dataURL?.startsWith("data:image/")) continue;
-    images[Number(index)].setAttribute("href", file.dataURL);
-    images[Number(index)].removeAttribute("xlink:href");
+  const uncached: Array<{ image: Element; href: string }> = [];
+  for (const image of images) {
+    const href = image.getAttribute("href") || image.getAttribute("xlink:href");
+    if (!href) continue;
+    const cached = imageCache?.get(href);
+    if (cached?.startsWith("data:image/")) {
+      image.setAttribute("href", cached);
+      image.removeAttribute("xlink:href");
+    } else {
+      uncached.push({ image, href });
+    }
+  }
+  if (uncached.length > 0) {
+    const files = Object.fromEntries(
+      uncached.map(({ href }, index) => [String(index), { dataURL: href }]),
+    );
+    const hydrated = await rehydrateFilesFromUrls(files);
+    for (const [index, file] of Object.entries(hydrated)) {
+      if (!file.dataURL?.startsWith("data:image/")) continue;
+      const entry = uncached[Number(index)];
+      imageCache?.set(entry.href, file.dataURL);
+      entry.image.setAttribute("href", file.dataURL);
+      entry.image.removeAttribute("xlink:href");
+    }
   }
   return images.every((image) =>
     /^data:image\//i.test(image.getAttribute("href") ?? ""),
