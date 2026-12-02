@@ -6,8 +6,19 @@ export const FRAME_RATIOS = {
   "16:9": 16 / 9,
   "4:3": 4 / 3,
   "1:1": 1,
+  "letter-portrait": 8.5 / 11,
+  "letter-landscape": 11 / 8.5,
 } as const;
 export type FrameRatio = keyof typeof FRAME_RATIOS;
+
+export const FRAME_RATIO_LABELS: Record<FrameRatio, string> = {
+  free: "Freeform",
+  "16:9": "16:9",
+  "4:3": "4:3",
+  "1:1": "1:1",
+  "letter-portrait": "Letter portrait",
+  "letter-landscape": "Letter landscape",
+};
 
 export function readFrameRatio(): FrameRatio {
   try {

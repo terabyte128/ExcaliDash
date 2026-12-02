@@ -133,6 +133,35 @@ test("native frames snap to the guide, assign children, and undo in one step", a
     await expect(
       page.getByRole("radio", { name: "16:9", exact: true }),
     ).toBeChecked();
+    // Letter portrait and landscape presets snap to US Letter proportions.
+    await page
+      .getByRole("group", { name: "New frame ratio" })
+      .getByText("Letter portrait", { exact: true })
+      .click();
+    await drag(200, 150, 170, 100);
+    await expect(guide).toBeVisible();
+    await page.mouse.up();
+    await expect.poll(async () => (await frames()).length).toBe(4);
+    expect(
+      (await frames()).some(
+        (f) => Math.abs(f.width / f.height - 8.5 / 11) < 0.0001,
+      ),
+    ).toBe(true);
+
+    await page.keyboard.press("f");
+    await page
+      .getByRole("group", { name: "New frame ratio" })
+      .getByText("Letter landscape", { exact: true })
+      .click();
+    await drag(500, 150, 110, 150);
+    await expect(guide).toBeVisible();
+    await page.mouse.up();
+    await expect.poll(async () => (await frames()).length).toBe(5);
+    expect(
+      (await frames()).some(
+        (f) => Math.abs(f.width / f.height - 11 / 8.5) < 0.0001,
+      ),
+    ).toBe(true);
   } finally {
     await peer.close();
     await page.goto("/");

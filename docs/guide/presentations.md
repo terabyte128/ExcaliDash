@@ -77,7 +77,8 @@ while a modal dialog is open. Holding a shortcut does not insert repeated slides
 ## Frame ratio prototype
 
 Select the native **Frame tool** (`F`) to show the **New frame ratio** control
-near the bottom of the canvas. Choose **16:9**, **4:3**, **1:1**, or **Freeform**.
+near the bottom of the canvas. Choose **16:9**, **4:3**, **1:1**, **Letter
+portrait** (8.5×11), **Letter landscape** (11×8.5), or **Freeform**.
 The selection is remembered in this browser.
 
 When a ratio is selected, a dashed outline previews the final frame while you

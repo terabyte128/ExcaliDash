@@ -10,11 +10,24 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import {
   fitFrameToRatio,
+  FRAME_RATIO_LABELS,
   FRAME_RATIO_STORAGE_KEY,
   FRAME_RATIOS,
   readFrameRatio,
   type FrameRatio,
 } from "./frameAspectRatio";
+
+const RATIO_ICON_RECTS: Record<
+  FrameRatio,
+  { x: number; y: number; width: number; height: number }
+> = {
+  free: { x: 2, y: 2, width: 28, height: 20 },
+  "16:9": { x: 2, y: 4, width: 28, height: 16 },
+  "4:3": { x: 4, y: 3, width: 24, height: 18 },
+  "1:1": { x: 6, y: 2, width: 20, height: 20 },
+  "letter-portrait": { x: 8.5, y: 2, width: 15, height: 20 },
+  "letter-landscape": { x: 3, y: 2, width: 26, height: 20 },
+};
 type Guide = {
   x: number;
   y: number;
@@ -145,53 +158,53 @@ export function FrameAspectRatioGuide({
   return (
     <>
       <div
-        className="ui-popover fixed bottom-16 left-1/2 z-30 w-80 max-w-[calc(100vw-2rem)] -translate-x-1/2 p-3 text-slate-700 dark:text-neutral-200"
+        className="ui-popover fixed bottom-16 left-1/2 z-30 w-[22rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 p-3 text-slate-700 dark:text-neutral-200"
         onKeyDown={(event) => event.stopPropagation()}
       >
         <fieldset>
           <legend className="mb-2 text-xs font-semibold">
             New frame ratio
           </legend>
-          <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-50 p-1 dark:bg-neutral-800">
-            {(Object.keys(FRAME_RATIOS) as FrameRatio[]).map((value) => (
-              <label key={value} className="relative cursor-pointer">
-                <input
-                  type="radio"
-                  name="frame-ratio"
-                  value={value}
-                  checked={ratio === value}
-                  className="peer sr-only"
-                  onChange={() => {
-                    setRatio(value);
-                    try {
-                      localStorage.setItem(FRAME_RATIO_STORAGE_KEY, value);
-                    } catch {
-                      /* Optional preference. */
-                    }
-                  }}
-                />
-                <span className="flex flex-col items-center gap-1.5 rounded-md px-2 py-2 text-xs transition-colors hover:bg-slate-100 peer-checked:bg-indigo-100 peer-checked:text-indigo-700 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500 dark:hover:bg-neutral-700 dark:peer-checked:bg-indigo-900/50 dark:peer-checked:text-indigo-300">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 32 24"
-                    className="h-5 w-7"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                  >
-                    <rect
-                      x={value === "1:1" ? 6 : value === "4:3" ? 4 : 2}
-                      y={value === "16:9" ? 4 : 2}
-                      width={value === "1:1" ? 20 : value === "4:3" ? 24 : 28}
-                      height={value === "16:9" ? 16 : 20}
-                      rx="2"
-                      strokeDasharray={value === "free" ? "3 3" : undefined}
-                    />
-                  </svg>
-                  {value === "free" ? "Freeform" : value}
-                </span>
-              </label>
-            ))}
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-50 p-1 dark:bg-neutral-800">
+            {(Object.keys(FRAME_RATIOS) as FrameRatio[]).map((value) => {
+              const iconRect = RATIO_ICON_RECTS[value];
+              return (
+                <label key={value} className="relative cursor-pointer">
+                  <input
+                    type="radio"
+                    name="frame-ratio"
+                    value={value}
+                    checked={ratio === value}
+                    className="peer sr-only"
+                    onChange={() => {
+                      setRatio(value);
+                      try {
+                        localStorage.setItem(FRAME_RATIO_STORAGE_KEY, value);
+                      } catch {
+                        /* Optional preference. */
+                      }
+                    }}
+                  />
+                  <span className="flex flex-col items-center gap-1.5 rounded-md px-2 py-2 text-center text-xs transition-colors hover:bg-slate-100 peer-checked:bg-indigo-100 peer-checked:text-indigo-700 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500 dark:hover:bg-neutral-700 dark:peer-checked:bg-indigo-900/50 dark:peer-checked:text-indigo-300">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 32 24"
+                      className="h-5 w-7"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                    >
+                      <rect
+                        {...iconRect}
+                        rx="2"
+                        strokeDasharray={value === "free" ? "3 3" : undefined}
+                      />
+                    </svg>
+                    {FRAME_RATIO_LABELS[value]}
+                  </span>
+                </label>
+              );
+            })}
           </div>
         </fieldset>
         <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-neutral-400">
@@ -216,7 +229,8 @@ export function FrameAspectRatioGuide({
           }}
         >
           <span className="absolute left-0 top-0 whitespace-nowrap rounded-br bg-indigo-600 px-2 py-1 text-xs text-white">
-            {ratio} on release · current {guide.currentRatio}:1
+            {FRAME_RATIO_LABELS[ratio]} on release · current{" "}
+            {guide.currentRatio}:1
           </span>
         </div>
       )}

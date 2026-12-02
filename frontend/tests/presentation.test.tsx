@@ -5,6 +5,10 @@ import {
   moveSlide,
   updateSlideMetadata,
 } from "../src/pages/editor/presentation";
+import {
+  FRAME_RATIOS,
+  fitFrameToRatio,
+} from "../src/pages/editor/frameAspectRatio";
 
 vi.mock("@excalidraw/excalidraw", () => ({
   newElementWith: (
@@ -148,5 +152,36 @@ describe("presentation metadata", () => {
       notes: "Updated",
     });
     expect(result[1]).toBe(deleted);
+  });
+
+  it("fits dragged frames to portrait and landscape US Letter aspect ratios", () => {
+    const portraitRatio = FRAME_RATIOS["letter-portrait"];
+    const landscapeRatio = FRAME_RATIOS["letter-landscape"];
+    expect(portraitRatio).toBeCloseTo(8.5 / 11, 8);
+    expect(landscapeRatio).toBeCloseTo(11 / 8.5, 8);
+
+    const wideDrag = { x: 100, y: 100, width: 200, height: 100 };
+    const portrait = fitFrameToRatio(wideDrag, portraitRatio, {
+      left: false,
+      up: false,
+      fromCenter: false,
+    });
+    expect(portrait.width).toBeCloseTo(200, 8);
+    expect(portrait.height).toBeCloseTo(200 / (8.5 / 11), 8);
+    expect(portrait.width / portrait.height).toBeCloseTo(8.5 / 11, 8);
+    expect(portrait.x).toBe(100);
+    expect(portrait.y).toBe(100);
+
+    const tallDrag = { x: 100, y: 100, width: 100, height: 220 };
+    const landscape = fitFrameToRatio(tallDrag, landscapeRatio, {
+      left: false,
+      up: false,
+      fromCenter: false,
+    });
+    expect(landscape.height).toBeCloseTo(220, 8);
+    expect(landscape.width).toBeCloseTo(220 * (11 / 8.5), 8);
+    expect(landscape.width / landscape.height).toBeCloseTo(11 / 8.5, 8);
+    expect(landscape.x).toBe(100);
+    expect(landscape.y).toBe(100);
   });
 });
