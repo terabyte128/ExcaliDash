@@ -1,5 +1,34 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { createDrawing, deleteDrawing, getDrawing } from "./helpers/api";
+
+// Slides render as inline SVG; rasterize a copy to check painted pixels.
+const slidePixels = (preview: Locator, points: [number, number][]) =>
+  preview.evaluate(async (wrapper, points) => {
+    const svg = wrapper.querySelector("svg")!.cloneNode(true) as SVGSVGElement;
+    const { width, height } = svg.viewBox.baseVal;
+    svg.setAttribute("width", String(width));
+    svg.setAttribute("height", String(height));
+    const url = URL.createObjectURL(
+      new Blob([new XMLSerializer().serializeToString(svg)], {
+        type: "image/svg+xml",
+      }),
+    );
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return points.map(([x, y]) =>
+        Array.from(context.getImageData(x, y, 1, 1).data),
+      );
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }, points);
 
 const frame = (id: string, name: string, x: number) => ({
   id,
@@ -73,21 +102,14 @@ test("images are visible in slide previews and playback", async ({
     const preview = page.getByRole("img", { name: "Image slide" });
     const expectImagePixels = async () => {
       await expect(preview).toBeVisible();
+      // Check painted pixels, not just markup: external image hrefs render as
+      // blank white areas.
       await expect
         .poll(() =>
-          preview.evaluate(async (image: HTMLImageElement) => {
-            await image.decode();
-            const canvas = document.createElement("canvas");
-            canvas.width = image.naturalWidth;
-            canvas.height = image.naturalHeight;
-            const context = canvas.getContext("2d")!;
-            context.drawImage(image, 0, 0);
-            // Check painted pixels, not just SVG markup: external image hrefs
-            // are present in the old export but render as blank white areas.
-            return [90, 250].map((x) =>
-              Array.from(context.getImageData(x, 90, 1, 1).data),
-            );
-          }),
+          slidePixels(preview, [
+            [90, 90],
+            [250, 90],
+          ]),
         )
         .toEqual([
           [255, 0, 0, 255],
@@ -148,23 +170,17 @@ test("frame presentations save notes/order and navigate without changing the sce
       dialog.getByRole("img", { name: "Introduction" }),
     ).toBeVisible();
     const preview = dialog.getByRole("img", { name: "Introduction" });
-    const originalSource = await preview.getAttribute("src");
-    const svg = await preview.evaluate(async (image: HTMLImageElement) => {
-      const response = await fetch(image.src);
-      return {
-        type: response.headers.get("content-type"),
-        content: await response.text(),
-      };
-    });
-    expect(svg.type).toBe("image/svg+xml");
-    expect(svg.content).toContain("<svg");
-    expect(svg.content).toContain("viewBox");
+    await expect(preview.locator("svg")).toHaveAttribute("viewBox", /\S/);
+    // Dragging over the preview must not re-render it.
+    await preview
+      .locator("svg")
+      .evaluate((svg) => svg.setAttribute("data-original", ""));
     const bounds = (await preview.boundingBox())!;
     await page.mouse.move(bounds.x + 50, bounds.y + 50);
     await page.mouse.down();
     await page.mouse.move(bounds.x + 200, bounds.y + 100, { steps: 20 });
     await page.mouse.up();
-    await expect(preview).toHaveAttribute("src", originalSource!);
+    await expect(preview.locator("svg[data-original]")).toHaveCount(1);
     await dialog
       .getByLabel("Speaker notes", { exact: true })
       .fill("Welcome to the presentation.");
@@ -209,9 +225,7 @@ test("frame presentations save notes/order and navigate without changing the sce
       .poll(async () =>
         dialog
           .getByRole("img", { name: "Introduction" })
-          .evaluate(async (image: HTMLImageElement) =>
-            (await (await fetch(image.src)).text()).includes("#e03131"),
-          ),
+          .evaluate((wrapper) => wrapper.innerHTML.includes("#e03131")),
       )
       .toBe(true);
     await dialog.getByRole("button", { name: "Close presentation" }).click();
@@ -273,32 +287,11 @@ test("frame presentations save notes/order and navigate without changing the sce
     await expect(
       playback.getByText("Speaker notes", { exact: true }),
     ).toHaveCount(0);
-    // Hold the next image's decode to exercise the loading interval, rather
-    // than only checking the final slide after a potentially black frame.
-    await page.evaluate(() => {
-      const original = HTMLImageElement.prototype.decode;
-      let release!: () => void;
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      Object.assign(window, { releaseSlideDecode: release });
-      HTMLImageElement.prototype.decode = async function () {
-        await original.call(this);
-        await gate;
-        HTMLImageElement.prototype.decode = original;
-      };
-    });
     await page.keyboard.press("ArrowRight");
     await expect(
       playback.getByRole("heading", { name: "Introduction" }),
     ).toBeVisible();
-    await expect(playback.getByRole("img", { name: "Summary" })).toBeVisible();
     await expect(playback.getByText("Rendering slide…")).toHaveCount(0);
-    await page.evaluate(() => {
-      (
-        window as unknown as { releaseSlideDecode: () => void }
-      ).releaseSlideDecode();
-    });
     await expect(
       playback.getByRole("img", { name: "Introduction" }),
     ).toBeVisible();

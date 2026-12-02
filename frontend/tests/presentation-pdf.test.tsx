@@ -15,6 +15,7 @@ import type { PresentationScene } from "../src/pages/editor/presentationRenderin
 
 vi.mock("@excalidraw/excalidraw", () => ({
   exportToSvg: vi.fn(),
+  exportToCanvas: vi.fn(),
   newElementWith: (
     element: ExcalidrawElement,
     updates: Partial<ExcalidrawElement>,

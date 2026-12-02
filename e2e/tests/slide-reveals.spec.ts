@@ -5,11 +5,8 @@ async function visibleColors(page: Page) {
   return page
     .getByRole("dialog", { name: "Presentation playback" })
     .getByRole("img")
-    .evaluate(async (image: HTMLImageElement) => {
-      const svg = new DOMParser().parseFromString(
-        await (await fetch(image.src)).text(),
-        "image/svg+xml",
-      );
+    .evaluate((wrapper) => {
+      const svg = wrapper.querySelector("svg")!;
       return ["#e03131", "#2f9e44"].map((color) =>
         [...svg.querySelectorAll(`[fill="${color}"]`)].some((node) => {
           for (

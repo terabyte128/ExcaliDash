@@ -1,9 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   renderSlideSvg,
   type PresentationScene,
+  type SlideFileCache,
 } from "./presentationRendering";
 import type { Slide } from "./presentation";
+
+// Load the slide's images and glyphs before showing it, so navigation never
+// flashes a blank image or fallback font.
+async function waitForSlideAssets(svg: SVGSVGElement) {
+  await Promise.all([
+    ...Array.from(svg.querySelectorAll("image"), (node) => {
+      const image = new Image();
+      image.src = node.getAttribute("href") ?? "";
+      return image.decode().catch(() => {});
+    }),
+    ...Array.from(svg.querySelectorAll("text"), (node) =>
+      document.fonts
+        .load(
+          `${node.getAttribute("font-size") ?? "16px"} ${node.getAttribute("font-family") ?? ""}`,
+          node.textContent ?? "",
+        )
+        .catch(() => {}),
+    ),
+  ]);
+}
 
 export function SlidePreview({
   scene,
@@ -12,11 +33,13 @@ export function SlidePreview({
   scene: PresentationScene;
   slide: Slide;
 }) {
+  const files = useRef<SlideFileCache>(new Map());
+  const container = useRef<HTMLDivElement>(null);
   const [image, setImage] = useState<{
     scene: PresentationScene;
     id: string;
     title: string;
-    url: string;
+    svg: SVGSVGElement;
   } | null>(null);
   const [failure, setFailure] = useState<{
     scene: PresentationScene;
@@ -24,51 +47,39 @@ export function SlidePreview({
   } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    let url: string | undefined;
-    let committed = false;
-    void renderSlideSvg(scene, slide.frame)
-      .then(async (svg: SVGSVGElement) => {
+    void renderSlideSvg(scene, slide.frame, files.current)
+      .then(async (svg) => {
         if (cancelled) return;
-        url = URL.createObjectURL(
-          new Blob([svg.outerHTML], { type: "image/svg+xml" }),
-        );
-        const decoded = new Image();
-        decoded.src = url;
-        await decoded.decode();
-        if (cancelled) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        committed = true;
-        setImage({ scene, id: slide.frame.id, title: slide.title, url });
+        svg.setAttribute("width", "100%");
+        svg.setAttribute("height", "100%");
+        svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+        svg.setAttribute("aria-hidden", "true");
+        svg.style.display = "block";
+        await waitForSlideAssets(svg);
+        if (!cancelled)
+          setImage({ scene, id: slide.frame.id, title: slide.title, svg });
       })
       .catch(() => {
-        if (url) URL.revokeObjectURL(url);
         if (!cancelled) setFailure({ scene, id: slide.frame.id });
       });
     return () => {
       cancelled = true;
-      // A committed image stays alive until its replacement has decoded.
-      if (url && !committed) URL.revokeObjectURL(url);
     };
   }, [scene, slide.frame, slide.title]);
 
-  useEffect(
-    () => () => {
-      if (image) URL.revokeObjectURL(image.url);
-    },
-    [image],
-  );
+  useLayoutEffect(() => {
+    if (image) container.current?.replaceChildren(image.svg);
+  }, [image]);
 
   const failed = failure?.scene === scene && failure.id === slide.frame.id;
   if (image) {
     return (
       <div className="relative h-full w-full">
-        <img
-          src={image.url}
-          alt={image.title}
-          className="h-full w-full select-none object-contain"
-          draggable={false}
+        <div
+          ref={container}
+          role="img"
+          aria-label={image.title}
+          className="h-full w-full select-none"
           onMouseDown={(event) => event.preventDefault()}
         />
         {failed && (

@@ -4,7 +4,7 @@ import {
   shrinkImageDataUrl,
   thumbnailTargetPx,
 } from "./previewThumbnails";
-import { isRehydratableRef, rehydrateFilesFromUrls } from "./rehydrateFiles";
+import { isRehydratableRef } from "./rehydrateFiles";
 import { SCENE_RASTER_IMAGE_ID } from "./renderPreview";
 
 const MAX_PREVIEW_FETCHES = 3;
@@ -156,45 +156,6 @@ const fetchPreviewImage = async (
   } catch {
     return null;
   }
-};
-
-// SVGs displayed as images cannot load external image references. Fetch only
-// the images included in this export, leaving its colors and geometry intact.
-// Return whether every image is embedded so presentation playback and PDF
-// export can surface a failed fetch instead of a blank image.
-export const rehydrateSvgImages = async (
-  svg: Element,
-  imageCache?: Map<string, string>,
-): Promise<boolean> => {
-  const images = Array.from(svg.querySelectorAll("image"));
-  const uncached: Array<{ image: Element; href: string }> = [];
-  for (const image of images) {
-    const href = image.getAttribute("href") || image.getAttribute("xlink:href");
-    if (!href) continue;
-    const cached = imageCache?.get(href);
-    if (cached?.startsWith("data:image/")) {
-      image.setAttribute("href", cached);
-      image.removeAttribute("xlink:href");
-    } else {
-      uncached.push({ image, href });
-    }
-  }
-  if (uncached.length > 0) {
-    const files = Object.fromEntries(
-      uncached.map(({ href }, index) => [String(index), { dataURL: href }]),
-    );
-    const hydrated = await rehydrateFilesFromUrls(files);
-    for (const [index, file] of Object.entries(hydrated)) {
-      if (!file.dataURL?.startsWith("data:image/")) continue;
-      const entry = uncached[Number(index)];
-      imageCache?.set(entry.href, file.dataURL);
-      entry.image.setAttribute("href", file.dataURL);
-      entry.image.removeAttribute("xlink:href");
-    }
-  }
-  return images.every((image) =>
-    /^data:image\//i.test(image.getAttribute("href") ?? ""),
-  );
 };
 
 const parsePreviewSvg = (preview: string): Element | null => {

@@ -1,8 +1,9 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { getSlides, type Slide } from "./presentation";
 import {
-  renderSlideSvg,
+  renderSlideCanvas,
   type PresentationScene,
+  type SlideFileCache,
 } from "./presentationRendering";
 import { getPresentationStops, getRevealedElements } from "./slideReveals";
 
@@ -607,29 +608,17 @@ async function drawNotesBlock(
 }
 
 function createBrowserSlidePngRenderer(): SlidePngRenderer {
-  const imageCache = new Map<string, string>();
+  const fileCache: SlideFileCache = new Map();
   return async (scene, slide, maxPixels, signal) => {
     signal.throwIfAborted();
-    const svg = await renderSlideSvg(scene, slide.frame, imageCache);
-    signal.throwIfAborted();
-    const url = URL.createObjectURL(
-      new Blob([svg.outerHTML], { type: "image/svg+xml" }),
+    const canvas = await renderSlideCanvas(
+      scene,
+      slide.frame,
+      maxPixels,
+      fileCache,
     );
-    const canvas = document.createElement("canvas");
     try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
       signal.throwIfAborted();
-      const { width, height } = slide.frame;
-      // Rasterize the same self-contained SVG used by playback, preserving
-      // Excalidraw's fonts, clipping and images at up to 2x (capped per side).
-      const scale = Math.min(2, maxPixels / Math.max(width, height));
-      canvas.width = Math.max(1, Math.round(width * scale));
-      canvas.height = Math.max(1, Math.round(height * scale));
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Unable to render PDF pages.");
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const png = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(
           (blob) =>
@@ -642,7 +631,6 @@ function createBrowserSlidePngRenderer(): SlidePngRenderer {
       signal.throwIfAborted();
       return new Uint8Array(await png.arrayBuffer());
     } finally {
-      URL.revokeObjectURL(url);
       canvas.width = canvas.height = 0;
     }
   };
