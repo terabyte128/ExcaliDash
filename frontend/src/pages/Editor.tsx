@@ -36,6 +36,10 @@ import { DEFAULT_GRID_STEP } from "../components/GridStepSelector";
 import { PresentationDialog } from "./editor/PresentationDialog";
 import { FrameAspectRatioGuide } from "./editor/FrameAspectRatioGuide";
 import { RevealStepControl } from "./editor/RevealStepControl";
+import {
+  readRevealControlsEnabled,
+  saveRevealControlsEnabled,
+} from "./editor/slideReveals";
 import { insertSlideTemplate } from "./editor/slideTemplates";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
@@ -80,6 +84,9 @@ const ExcalidrawEditor: React.FC = () => {
     getInitialLangCode(),
   );
   const [gridStep, setGridStep] = usePreference("gridStep", DEFAULT_GRID_STEP);
+  const [revealControlsEnabled, setRevealControlsEnabled] = useState(
+    readRevealControlsEnabled,
+  );
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [presentationAPI, setPresentationAPI] =
     useState<ExcalidrawImperativeAPI | null>(null);
@@ -531,6 +538,11 @@ const ExcalidrawEditor: React.FC = () => {
             ?.focus();
         }}
         onToggleAutoHide={handleToggleAutoHide}
+        revealControlsEnabled={revealControlsEnabled}
+        onToggleRevealControls={() => {
+          saveRevealControlsEnabled(!revealControlsEnabled);
+          setRevealControlsEnabled(!revealControlsEnabled);
+        }}
         onToggleTheme={toggleTheme}
       />
       {presentationAPI && (
@@ -558,7 +570,13 @@ const ExcalidrawEditor: React.FC = () => {
       <RevealStepControl
         apiRef={excalidrawAPI}
         isReady={isReady}
-        enabled={canEdit && !isHistoryOpen && !presentationAPI && !isShareOpen}
+        enabled={
+          canEdit &&
+          revealControlsEnabled &&
+          !isHistoryOpen &&
+          !presentationAPI &&
+          !isShareOpen
+        }
       />
       <EditorDialogs
         drawingId={id}

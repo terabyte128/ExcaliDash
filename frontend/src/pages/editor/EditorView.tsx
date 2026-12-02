@@ -10,6 +10,7 @@ import {
   Download,
   History,
   Loader2,
+  MousePointerClick,
   Presentation,
   Share2,
 } from "lucide-react";
@@ -78,6 +79,8 @@ type EditorViewProps = {
   onPresentationOpen: () => void;
   onAddSlide: (template: SlideTemplateId) => void;
   onToggleAutoHide: () => void;
+  revealControlsEnabled: boolean;
+  onToggleRevealControls: () => void;
   onToggleTheme: () => void;
 };
 
@@ -181,6 +184,8 @@ export const EditorView: React.FC<EditorViewProps> = ({
   onPresentationOpen,
   onAddSlide,
   onToggleAutoHide,
+  revealControlsEnabled,
+  onToggleRevealControls,
   onToggleTheme,
 }) => (
   <div
@@ -277,6 +282,27 @@ export const EditorView: React.FC<EditorViewProps> = ({
             }
             onSelect={onAddSlide}
           />
+        )}
+        {canEdit && (
+          <button
+            type="button"
+            onClick={onToggleRevealControls}
+            aria-pressed={revealControlsEnabled}
+            aria-label="Appear on click controls"
+            title={
+              revealControlsEnabled
+                ? "Hide Appear on click controls when selecting slide elements"
+                : "Show Appear on click controls when selecting slide elements"
+            }
+            className={clsx(
+              "ui-toolbar-button",
+              revealControlsEnabled
+                ? "text-indigo-600 dark:text-indigo-400"
+                : "opacity-60",
+            )}
+          >
+            <MousePointerClick size={20} />
+          </button>
         )}
         {accessLevel === "owner" && id ? (
           <div className="relative inline-flex">

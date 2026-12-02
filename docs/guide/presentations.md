@@ -98,6 +98,9 @@ Select an element or group **inside a frame** on the canvas. The **Appear on
 click** control lets you choose **Always visible**, an existing click step, or a
 new click step. Assign several selections to the same step to reveal them together.
 Choose an earlier/later step to change the order, or Always visible to remove a reveal.
+To stop the control from appearing while you edit, turn off the **Appear on
+click controls** button (pointer icon) in the editor toolbar. The setting is
+remembered in this browser and does not affect existing reveal steps.
 
 Groups and bound text labels appear together. Connected arrows can be assigned
 separately. A text element reveals as a whole, including all its bullet points.

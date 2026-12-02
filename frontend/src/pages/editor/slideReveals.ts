@@ -4,6 +4,24 @@ import { getSlides } from "./presentation";
 
 const KEY = "excalidashReveal";
 export const MAX_REVEAL_STEP = 100;
+const CONTROLS_STORAGE_KEY = "excalidash-reveal-controls";
+
+/** Whether the "Appear on click" popover shows for selections (per browser). */
+export function readRevealControlsEnabled(): boolean {
+  try {
+    return localStorage.getItem(CONTROLS_STORAGE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function saveRevealControlsEnabled(enabled: boolean) {
+  try {
+    localStorage.setItem(CONTROLS_STORAGE_KEY, enabled ? "on" : "off");
+  } catch {
+    /* Optional preference. */
+  }
+}
 
 export function getRevealStep(element: ExcalidrawElement): number {
   const value = element.customData?.[KEY];
