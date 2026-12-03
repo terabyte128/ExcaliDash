@@ -12,7 +12,6 @@ import {
   Search,
   Square,
   Trash2,
-  Upload,
   X,
 } from "lucide-react";
 import clsx from "clsx";
@@ -53,7 +52,6 @@ type DashboardToolbarProps = {
   onBulkDuplicate: () => void;
   onShowBulkMoveMenuChange: (value: boolean) => void;
   onBulkMove: (collectionId: string | null) => void;
-  onImportDrawings: (files: FileList | null) => void;
   onCreateDrawing: () => void;
   onViewerActionError: (message: string) => void;
 };
@@ -81,7 +79,6 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
   onBulkDuplicate,
   onShowBulkMoveMenuChange,
   onBulkMove,
-  onImportDrawings,
   onCreateDrawing,
   onViewerActionError,
 }) => {
@@ -91,9 +88,11 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
     (!isSharedCollection || currentCollection?.sharedRole === "edit");
 
   return (
-    <div className="mb-6 flex flex-col items-stretch justify-between gap-3 lg:mb-8 2xl:flex-row 2xl:items-center">
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap 2xl:flex-1">
-        <div className="group relative w-full transition-transform duration-200 focus-within:-translate-y-0.5 sm:max-w-xs sm:flex-1 xl:max-w-sm">
+    // One row whenever everything fits; the action group wraps to its own row
+    // otherwise. This follows the available width, not the viewport.
+    <div className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-3 lg:mb-8">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:min-w-[25rem] sm:flex-1 sm:flex-nowrap">
+        <div className="group relative w-full transition-transform duration-200 focus-within:-translate-y-0.5 sm:min-w-[10rem] sm:max-w-sm sm:flex-1">
           <input
             ref={searchInputRef}
             type="text"
@@ -161,7 +160,7 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
           </button>
         </div>
       </div>
-      <div className="flex w-full flex-wrap items-center gap-2 2xl:w-auto 2xl:flex-nowrap 2xl:justify-end">
+      <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:flex-nowrap">
         <div className="flex items-center gap-2 sm:mr-1">
           <div className="ui-button-group" role="group" aria-label="Selection">
             <button
@@ -254,40 +253,7 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
             </span>
           )}
         </div>
-        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-          <input
-            type="file"
-            accept=".excalidash,.excalidraw,.json"
-            multiple
-            className="hidden"
-            id="dashboard-import"
-            onChange={(event) => {
-              onImportDrawings(event.target.files);
-              event.target.value = "";
-            }}
-          />
-          <button
-            onClick={() => {
-              if (
-                isSharedCollection &&
-                currentCollection?.sharedRole !== "edit"
-              ) {
-                onViewerActionError("Viewers can't import drawings");
-                return;
-              }
-              document.getElementById("dashboard-import")?.click();
-            }}
-            disabled={isTrashView || isSharedView}
-            className={clsx(
-              "ui-button-secondary h-[42px] flex-1 whitespace-nowrap px-4 sm:flex-none",
-              !(isTrashView || isSharedView) &&
-                "text-indigo-700 dark:text-indigo-300",
-            )}
-          >
-            <Upload size={17} strokeWidth={2.5} />
-            <span className="lg:hidden">Import</span>
-            <span className="hidden lg:inline">Import drawings</span>
-          </button>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <button
             onClick={() => navigate("/scratch")}
             title="Open a sketch that stays in this browser until you save it"

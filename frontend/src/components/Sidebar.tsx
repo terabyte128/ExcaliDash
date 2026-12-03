@@ -5,6 +5,7 @@ import {
   Plus,
   Archive,
   FolderOpen,
+  Upload,
   Users,
 } from "lucide-react";
 import type { Collection } from "../types";
@@ -30,6 +31,8 @@ interface SidebarProps {
   onEditCollection: (id: string, name: string) => void;
   onDeleteCollection: (id: string) => void;
   onDrop?: (e: React.DragEvent, collectionId: string | null) => void;
+  onImportDrawings?: () => void;
+  importDisabled?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -40,6 +43,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onEditCollection,
   onDeleteCollection,
   onDrop,
+  onImportDrawings,
+  importDisabled,
 }) => {
   const { logout, user, authEnabled } = useAuth();
   const { t } = useLocale();
@@ -251,6 +256,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 />
               ))}
           </div>
+          {onImportDrawings && (
+            <div className="space-y-1">
+              <div className="px-6 pb-2 text-xs font-semibold text-slate-400 dark:text-neutral-500">
+                {t("sidebar.import")}
+              </div>
+              <div className="pl-3 pr-2">
+                <button
+                  type="button"
+                  onClick={onImportDrawings}
+                  disabled={importDisabled}
+                  className="group flex w-full items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                >
+                  <Upload
+                    size={18}
+                    className="shrink-0 text-slate-400 group-hover:text-slate-900 dark:text-neutral-500 dark:group-hover:text-neutral-200"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      {t("sidebar.importDrawings")}
+                    </span>
+                    <span className="block truncate text-xs font-normal text-slate-400 dark:text-neutral-500">
+                      {t("sidebar.importHint")}
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
         </nav>
         <SidebarFooter
           selectedCollectionId={selectedCollectionId}

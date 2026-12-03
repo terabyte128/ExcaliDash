@@ -19,6 +19,9 @@ const messages = {
     "sidebar.admin": "Admin",
     "sidebar.settings": "Settings",
     "sidebar.logout": "Logout",
+    "sidebar.import": "Import",
+    "sidebar.importDrawings": "Import drawings",
+    "sidebar.importHint": "Or drop files anywhere",
     "settings.language": "Language",
   },
   "zh-CN": {
@@ -41,6 +44,9 @@ const messages = {
     "sidebar.admin": "管理",
     "sidebar.settings": "设置",
     "sidebar.logout": "退出登录",
+    "sidebar.import": "导入",
+    "sidebar.importDrawings": "导入绘图",
+    "sidebar.importHint": "也可以将文件拖放到任意位置",
     "settings.language": "语言",
   },
 } as const;

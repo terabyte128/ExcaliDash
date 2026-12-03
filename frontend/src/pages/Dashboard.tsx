@@ -220,6 +220,8 @@ const DashboardView: React.FC = () => {
     () => collections.filter((c) => c.id !== "trash"),
     [collections],
   );
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const importDisabled = actions.isTrashView || actions.isSharedView;
   return (
     <Layout
       collections={visibleCollections}
@@ -229,8 +231,30 @@ const DashboardView: React.FC = () => {
       onEditCollection={collectionActions.handleEditCollection}
       onDeleteCollection={collectionActions.handleDeleteCollection}
       onDrop={actions.isSharedView ? undefined : actions.handleDrop}
+      importDisabled={importDisabled}
+      onImportDrawings={() => {
+        if (
+          actions.isSharedCollection &&
+          actions.currentCollection?.sharedRole !== "edit"
+        ) {
+          actions.handleViewerActionError("Viewers can't import drawings");
+          return;
+        }
+        importInputRef.current?.click();
+      }}
     >
-      {" "}
+      <input
+        ref={importInputRef}
+        id="dashboard-import"
+        type="file"
+        accept=".excalidash,.excalidraw,.json"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          actions.handleImportDrawings(event.target.files);
+          event.target.value = "";
+        }}
+      />{" "}
       <DragPreview preview={actions.dragPreviewDrawings} />{" "}
       {selection.isDragSelecting && selection.selectionBounds && (
         <DragOverlayPortal>
@@ -281,7 +305,6 @@ const DashboardView: React.FC = () => {
         onBulkDuplicate={actions.handleBulkDuplicate}
         onShowBulkMoveMenuChange={setShowBulkMoveMenu}
         onBulkMove={actions.handleBulkMove}
-        onImportDrawings={actions.handleImportDrawings}
         onCreateDrawing={actions.handleCreateDrawing}
         onViewerActionError={actions.handleViewerActionError}
       />{" "}
