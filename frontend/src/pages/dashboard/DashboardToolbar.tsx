@@ -93,7 +93,7 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
   return (
     <div className="mb-6 flex flex-col items-stretch justify-between gap-3 lg:mb-8 2xl:flex-row 2xl:items-center">
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap 2xl:flex-1">
-        <div className="group relative w-full transition-transform duration-200 focus-within:-translate-y-0.5 sm:max-w-sm sm:flex-1 xl:max-w-md">
+        <div className="group relative w-full transition-transform duration-200 focus-within:-translate-y-0.5 sm:max-w-xs sm:flex-1 xl:max-w-sm">
           <input
             ref={searchInputRef}
             type="text"
@@ -161,7 +161,7 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
           </button>
         </div>
       </div>
-      <div className="flex w-full flex-wrap items-center gap-2 sm:flex-nowrap 2xl:w-auto 2xl:justify-end">
+      <div className="flex w-full flex-wrap items-center gap-2 2xl:w-auto 2xl:flex-nowrap 2xl:justify-end">
         <div className="flex items-center gap-2 sm:mr-1">
           <div className="ui-button-group" role="group" aria-label="Selection">
             <button
@@ -285,8 +285,8 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
             )}
           >
             <Upload size={17} strokeWidth={2.5} />
-            <span className="sm:hidden">Import</span>
-            <span className="hidden sm:inline">Import drawings</span>
+            <span className="lg:hidden">Import</span>
+            <span className="hidden lg:inline">Import drawings</span>
           </button>
           <button
             onClick={() => navigate("/scratch")}
