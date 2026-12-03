@@ -8,6 +8,7 @@ import { useUploadFiles } from "../context/UploadContext";
 import { useAuth } from "../context/AuthContext";
 import { DragOverlayPortal } from "./dashboard/shared";
 import { DashboardToolbar } from "./dashboard/DashboardToolbar";
+import { ScratchSketchBanner } from "./dashboard/ScratchSketchBanner";
 import {
   DragPreview,
   DrawingsGrid,
@@ -253,6 +254,7 @@ const DashboardView: React.FC = () => {
         {viewTitle}{" "}
       </h1>{" "}
       <ViewerActionToast message={actions.viewerActionError} />{" "}
+      <ScratchSketchBanner />{" "}
       <DashboardToolbar
         search={search}
         searchInputRef={searchInputRef}

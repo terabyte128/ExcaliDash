@@ -28,6 +28,9 @@ const Profile = lazy(() =>
 const Admin = lazy(() =>
   import("./pages/Admin").then((m) => ({ default: m.Admin })),
 );
+const Scratch = lazy(() =>
+  import("./pages/Scratch").then((m) => ({ default: m.Scratch })),
+);
 const Login = lazy(() =>
   import("./pages/Login").then((m) => ({ default: m.Login })),
 );
@@ -190,6 +193,14 @@ function App() {
                       element={
                         <ProtectedRoute>
                           <Admin />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/scratch"
+                      element={
+                        <ProtectedRoute>
+                          <Scratch />
                         </ProtectedRoute>
                       }
                     />

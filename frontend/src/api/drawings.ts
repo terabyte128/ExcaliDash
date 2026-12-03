@@ -354,6 +354,19 @@ export const createDrawing = async (
   return response.data;
 };
 
+/** Create a drawing with its full scene; the server interns inline image files. */
+export const createDrawingFromScene = async (scene: {
+  name: string;
+  collectionId: string | null;
+  elements: readonly unknown[];
+  appState: Record<string, unknown>;
+  files: Record<string, unknown>;
+  preview: string | null;
+}) => {
+  const response = await api.post<{ id: string }>("/drawings", scene);
+  return response.data;
+};
+
 export const updateDrawing = async (id: string, data: Partial<Drawing>) => {
   const response = await api.put<Drawing>(`/drawings/${id}`, data);
   return deserializeDrawing(response.data);

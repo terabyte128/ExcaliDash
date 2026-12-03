@@ -1,4 +1,5 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowDown,
   ArrowUp,
@@ -7,6 +8,7 @@ import {
   Folder,
   FolderInput,
   Inbox,
+  PenLine,
   Search,
   Square,
   Trash2,
@@ -83,6 +85,7 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
   onCreateDrawing,
   onViewerActionError,
 }) => {
+  const navigate = useNavigate();
   const canModifySelection =
     !isSharedView &&
     (!isSharedCollection || currentCollection?.sharedRole === "edit");
@@ -284,6 +287,14 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
             <Upload size={17} strokeWidth={2.5} />
             <span className="sm:hidden">Import</span>
             <span className="hidden sm:inline">Import drawings</span>
+          </button>
+          <button
+            onClick={() => navigate("/scratch")}
+            title="Open a sketch that stays in this browser until you save it"
+            className="ui-button-secondary h-[42px] flex-1 whitespace-nowrap px-4 text-indigo-700 sm:flex-none dark:text-indigo-300"
+          >
+            <PenLine size={17} strokeWidth={2.5} />
+            Sketch
           </button>
           <NewDrawingControl
             disabled={isTrashView || isSharedView}
